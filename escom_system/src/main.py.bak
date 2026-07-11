@@ -1,0 +1,78 @@
+import sys
+from PySide6.QtWidgets import QApplication, QMainWindow, QStackedWidget, QWidget, QVBoxLayout, QPushButton
+from database import init_db
+from ui.login import LoginWindow
+from ui.customer import CustomerDashboard
+from ui.technician import TechnicianDashboard
+from ui.admin import AdminDashboard
+from auth import Session
+
+class MainWindow(QMainWindow):
+    def __init__(self):
+        super().__init__()
+        self.setWindowTitle("ESCOM Fault Reporting & Response System")
+        self.setMinimumSize(800, 600)
+        
+        self.central_widget = QStackedWidget()
+        self.setCentralWidget(self.central_widget)
+        
+        # Initialize Login Window
+        self.login_window = LoginWindow()
+        self.login_window.login_success.connect(self.on_login_success)
+        self.central_widget.addWidget(self.login_window)
+        
+        self.show_login()
+
+    def show_login(self):
+        self.central_widget.setCurrentWidget(self.login_window)
+
+    def on_login_success(self, user):
+        role = user['role']
+        
+        if role == 'Customer':
+            self.dashboard = CustomerDashboard()
+        elif role == 'Technician':
+            self.dashboard = TechnicianDashboard()
+        elif role == 'Admin':
+            self.dashboard = AdminDashboard()
+        else:
+            return
+
+        # Wrap dashboard with a logout button
+        wrapper = QWidget()
+        layout = QVBoxLayout()
+        
+        logout_btn = QPushButton("Logout")
+        logout_btn.setFixedWidth(100)
+        logout_btn.clicked.connect(self.logout)
+        
+        layout.addWidget(logout_btn)
+        layout.addWidget(self.dashboard)
+        wrapper.setLayout(layout)
+        
+        self.central_widget.addWidget(wrapper)
+        self.central_widget.setCurrentWidget(wrapper)
+
+    def logout(self):
+        Session().clear()
+        self.show_login()
+
+if __name__ == "__main__":
+    # Initialize database
+    init_db()
+    
+    app = QApplication(sys.argv)
+    
+    # Simple styling
+    app.setStyleSheet("""
+        QMainWindow { background-color: #f0f0f0; }
+        QPushButton { padding: 8px; background-color: #0056b3; color: white; border-radius: 4px; }
+        QPushButton:hover { background-color: #004494; }
+        QLineEdit, QTextEdit, QComboBox { padding: 5px; border: 1px solid #ccc; border-radius: 3px; }
+        QTableWidget { background-color: white; gridline-color: #ddd; }
+        QHeaderView::section { background-color: #eee; padding: 4px; border: 1px solid #ddd; }
+    """)
+    
+    window = MainWindow()
+    window.show()
+    sys.exit(app.exec())
